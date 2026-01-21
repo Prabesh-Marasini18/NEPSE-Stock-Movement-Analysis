@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prediction History - NEPSE Stock Predictor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* Fixed Background Layer */
+        body {
+            background: #0a0e27;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('/static/stock.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            z-index: 0;
+        }
+
+        .history-page-container {
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .history-page-content {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .history-header {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .history-header h1 {
+            color: #ffffff;
+            margin: 0 0 10px 0;
+            font-size: 2em;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .history-header p {
+            color: #d0d0d0;
+            margin: 0;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .history-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .history-controls button,
+        .history-controls a {
+            flex: 1;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, var(--primary-color), #1565c0);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(25, 118, 210, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .history-controls button::before,
+        .history-controls a::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.2);
+            transition: left 0.4s ease;
+            z-index: 0;
+        }
+
+        .history-controls button:hover,
+        .history-controls a:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(25, 118, 210, 0.45);
+        }
+
+        .history-controls button:hover::before,
+        .history-controls a:hover::before {
+            left: 100%;
+        }
+
+        .btn-back {
+            background: linear-gradient(135deg, #388e3c 0%, #2d6e2d 100%) !important;
+            box-shadow: 0 4px 12px rgba(56, 142, 60, 0.25) !important;
+        }
+
+        .btn-back:hover {
+            box-shadow: 0 8px 20px rgba(56, 142, 60, 0.45) !important;
+        }
+
+        .btn-clear {
+            background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%) !important;
+            box-shadow: 0 4px 12px rgba(211, 47, 47, 0.25) !important;
+        }
+
+        .btn-clear:hover {
+            box-shadow: 0 8px 20px rgba(211, 47, 47, 0.45) !important;
+        }
+
+        .history-items {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            transition: none !important;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            animation: slideIn 0.5s ease forwards;
+            opacity: 0;
+            transition: none !important;
+            background: none !important;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-item:hover {
+            background: none;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .history-info {
+            flex: 1;
+        }
+
+        .history-date {
+            font-weight: 600;
+            color: #00d4ff;
+            margin-bottom: 5px;
+            font-size: 0.95em;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .history-details {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9em;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            font-weight: 500;
+        }
+
+        .history-prediction {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .history-prediction.up {
+            background: linear-gradient(135deg, #388e3c, #2e7d32);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .history-prediction.down {
+            background: linear-gradient(135deg, #d32f2f, #c62828);
+            color: white;
+            border: none;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .history-confidence {
+            margin-left: 10px;
+            font-size: 0.85em;
+            color: #00d4ff;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #d0d0d0;
+        }
+
+        .empty-state-icon {
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+
+        .empty-state p {
+            margin: 10px 0;
+            font-size: 1.1em;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #00d4ff;
+            margin-bottom: 5px;
+            text-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #ffffff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .history-controls {
+                flex-direction: column;
+            }
+
+            .history-details {
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .stats {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="history-page-container">
+        <div class="history-page-content">
+            <div class="history-header">
+                <h1>Prediction History</h1>
+                <p>View all your past NEPSE stock predictions</p>
+                <div class="history-controls">
+                    <a href="/" class="btn-back">Back to Predictor</a>
+                    <button class="btn-clear" onclick="clearHistory()">Clear History</button>
+                </div>
+            </div>
+
+            <div id="statsContainer" class="stats" style="display: none;"></div>
+
+            <div id="historyContainer" class="history-items">
+                <div class="empty-state">
+                    <div class="empty-state-icon"></div>
+                    <p>No predictions yet</p>
+                    <p style="font-size: 0.9em; color: #bbb;">Make your first prediction to see it here</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Load and display prediction history
+        function loadHistory() {
+            const historyData = localStorage.getItem('predictionHistory');
+            const container = document.getElementById('historyContainer');
+            const statsContainer = document.getElementById('statsContainer');
+            
+            if (!historyData) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon"></div>
+                        <p>No predictions yet</p>
+                        <p style="font-size: 0.9em; color: #bbb;">Make your first prediction to see it here</p>
+                    </div>
+                `;
+                statsContainer.style.display = 'none';
+                return;
+            }
+
+            try {
+                const history = JSON.parse(historyData);
+                
+                if (history.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon"></div>
+                            <p>No predictions yet</p>
+                            <p style="font-size: 0.9em; color: #bbb;">Make your first prediction to see it here</p>
+                        </div>
+                    `;
+                    statsContainer.style.display = 'none';
+                    return;
+                }
+
+                // Calculate stats
+                const upCount = history.filter(p => p.prediction === 'UP').length;
+                const downCount = history.filter(p => p.prediction === 'DOWN').length;
+                const avgConfidence = (history.reduce((sum, p) => sum + parseFloat(p.confidence), 0) / history.length).toFixed(1);
+
+                statsContainer.innerHTML = `
+                    <div class="stat-card">
+                        <div class="stat-value">${history.length}</div>
+                        <div class="stat-label">Total Predictions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" style="color: #00ff88;">${upCount}</div>
+                        <div class="stat-label">UP Predictions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" style="color: #ff4444;">${downCount}</div>
+                        <div class="stat-label">DOWN Predictions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${avgConfidence}%</div>
+                        <div class="stat-label">Avg Confidence</div>
+                    </div>
+                `;
+                statsContainer.style.display = 'grid';
+
+                // Display predictions (newest first)
+                container.innerHTML = history.reverse().map((item, index) => `
+                    <div class="history-item" style="animation-delay: ${index * 50}ms;">
+                        <div class="history-info">
+                            <div class="history-date">${new Date(item.timestamp).toLocaleString()}</div>
+                            <div class="history-details">
+                                <span><strong>Price:</strong> ${parseFloat(item.price).toFixed(2)}</span>
+                                <span><strong>Horizon:</strong> ${item.horizon} days</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <span class="history-prediction ${item.prediction.toLowerCase()}">${item.prediction}</span>
+                            <span class="history-confidence">${item.confidence}%</span>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading history:', error);
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon"></div>
+                        <p>Error loading history</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Clear all history
+        function clearHistory() {
+            if (confirm('Are you sure you want to clear all prediction history? This action cannot be undone.')) {
+                localStorage.removeItem('predictionHistory');
+                loadHistory();
+            }
+        }
+
+        // Load history on page load
+        document.addEventListener('DOMContentLoaded', loadHistory);
+    </script>
+</body>
+</html>

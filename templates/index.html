@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEPSE Stock Market Prediction System</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            background-image: url('/static/stock.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+    </style>
+</head>
+<body>
+    <!-- Fixed Background -->
+    <div class="market-background"></div>
+    
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>NEPSE Stock Movement Analysis System</h1>
+                <p>Machine Learning-Powered Stock Market Analysis</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Input Section -->
+            <section class="input-section">
+                <div class="card">
+                    <h2>Make a Prediction</h2>
+                    <form id="predictionForm">
+                        <div class="form-group">
+                            <label for="date">Prediction Date:</label>
+                            <input type="date" id="date" name="date" required max="">
+                            <small>Select a date to predict from</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="horizon">Prediction Horizon (days):</label>
+                            <div class="horizon-input">
+                                <input type="number" id="horizon" name="horizon" min="1" max="30" value="7" required>
+                                <div class="horizon-presets">
+                                    <button type="button" class="preset-btn" onclick="setHorizon(1)">1 Day</button>
+                                    <button type="button" class="preset-btn" onclick="setHorizon(3)">3 Days</button>
+                                    <button type="button" class="preset-btn" onclick="setHorizon(7)">7 Days</button>
+                                    <button type="button" class="preset-btn" onclick="setHorizon(14)">2 Weeks</button>
+                                </div>
+                            </div>
+                            <small>How many days ahead to predict</small>
+                        </div>
+
+                        <div class="button-group">
+                            <button type="submit" class="btn-predict">Generate Prediction</button>
+                            <a href="/history-page" class="btn-history">
+                                <span class="history-icon"></span>
+                                <span class="history-text">View History</span>
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Loading Spinner -->
+            <div id="loadingSpinner" class="loading-spinner hidden">
+                <div class="spinner"></div>
+                <p>Analyzing market data and generating prediction...</p>
+            </div>
+
+            <!-- Error Message -->
+            <div id="errorMessage" class="error-message hidden"></div>
+
+            <!-- Results Section -->
+            <section id="resultsSection" class="results-section hidden">
+                <!-- Prediction Result Card -->
+                <div class="card prediction-card">
+                    <h2>Prediction Result</h2>
+                    <div class="prediction-main">
+                        <div id="predictionBox" class="prediction-box">
+                            <div class="prediction-arrow"></div>
+                            <div class="prediction-text"></div>
+                        </div>
+                        <div class="prediction-details">
+                            <p><strong>Prediction Date:</strong> <span id="predDate"></span></p>
+                            <p><strong>Horizon:</strong> <span id="predHorizon"></span> days</p>
+                            <p><strong>Current Price:</strong> ₹<span id="currentPrice"></span></p>
+                            <p><strong>10-day MA:</strong> ₹<span id="ma10"></span></p>
+                            <p><strong>RSI:</strong> <span id="rsi"></span></p>
+                            <p><strong>Market Condition:</strong> <span id="marketCondition"></span></p>
+                        </div>
+                    </div>
+                    
+                    <!-- Confidence Gauge -->
+                    <div class="confidence-gauge">
+                        <h3>Prediction Confidence</h3>
+                        <div id="confidenceChart"></div>
+                    </div>
+                </div>
+
+                <!-- Model Comparison Card -->
+                <div class="card model-card">
+                    <h2>Model Performance</h2>
+                    <div id="modelComparison"></div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="charts-grid">
+                    <!-- Timeline Graph -->
+                    <div class="card chart-card">
+                        <h3>Price Timeline (Last 30 Days)</h3>
+                        <img id="timelineChart" src="" alt="Timeline">
+                    </div>
+
+                    <!-- Bollinger Bands -->
+                    <div class="card chart-card">
+                        <h3>Bollinger Bands</h3>
+                        <img id="bollingerChart" src="" alt="Bollinger Bands">
+                    </div>
+
+                    <!-- RSI Indicator -->
+                    <div class="card chart-card">
+                        <h3>RSI Indicator</h3>
+                        <img id="rsiChart" src="" alt="RSI">
+                    </div>
+
+                    <!-- Volume Analysis -->
+                    <div class="card chart-card">
+                        <h3>Trading Volume</h3>
+                        <img id="volumeChart" src="" alt="Volume">
+                    </div>
+                </div>
+
+                <!-- Data Table -->
+                <div class="card data-table-card">
+                    <h2>Key Metrics</h2>
+                    <table class="metrics-table">
+                        <tr>
+                            <td><strong>Prediction:</strong></td>
+                            <td id="predictionValue"></td>
+                        </tr>
+                        <tr>
+                            <td><strong>UP Probability:</strong></td>
+                            <td id="upProb"></td>
+                        </tr>
+                        <tr>
+                            <td><strong>DOWN Probability:</strong></td>
+                            <td id="downProb"></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Market Volatility:</strong></td>
+                            <td id="volatility"></td>
+                        </tr>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2026 NEPSE Prediction System | Machine Learning Powered Analysis</p>
+        </footer>
+    </div>
+
+    <script>
+        // Global variable to store model info
+        let modelInfo = null;
+        let modelInfoLoaded = false;
+
+        // Fetch model info on page load
+        async function loadModelInfo() {
+            try {
+                const response = await fetch('/model-info');
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('Model info error:', data.error);
+                    return;
+                }
+                
+                modelInfo = data;
+                modelInfoLoaded = true;
+                console.log('Model info loaded successfully:', modelInfo);
+                
+                // Footer no longer updates - static content
+            } catch (error) {
+                console.error('Error loading model info:', error);
+                // Retry after 2 seconds
+                setTimeout(loadModelInfo, 2000);
+            }
+        }
+
+        // Load model info when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loadModelInfo);
+        } else {
+            loadModelInfo();
+        }
+
+        // Set max date to today
+        document.getElementById('date').max = new Date().toISOString().split('T')[0];
+        document.getElementById('date').value = new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().split('T')[0];
+
+        function setHorizon(days) {
+            document.getElementById('horizon').value = days;
+        }
+
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const date = document.getElementById('date').value;
+            const horizon = document.getElementById('horizon').value;
+
+            if (!date || !horizon) {
+                showError('Please fill in all fields');
+                return;
+            }
+
+            // Show loading with animation
+            const spinner = document.getElementById('loadingSpinner');
+            spinner.classList.remove('hidden');
+            spinner.style.opacity = '0';
+            setTimeout(() => spinner.style.opacity = '1', 10);
+            
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('errorMessage').classList.add('hidden');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date, horizon: parseInt(horizon) })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    // Smooth transition
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    displayResults(data);
+                }
+            } catch (error) {
+                showError('Error generating prediction: ' + error.message);
+            } finally {
+                spinner.style.opacity = '0';
+                setTimeout(() => spinner.classList.add('hidden'), 300);
+            }
+        });
+
+        function displayResults(data) {
+            // Save prediction to localStorage
+            savePredictionToHistory(data);
+            
+            // Animate prediction box
+            const predBox = document.getElementById('predictionBox');
+            const isUp = data.prediction === 'UP';
+            
+            predBox.style.transform = 'scale(0.95)';
+            predBox.style.opacity = '0';
+            
+            setTimeout(() => {
+                predBox.className = `prediction-box ${isUp ? 'up' : 'down'}`;
+                predBox.querySelector('.prediction-arrow').textContent = isUp ? 'UP' : 'DOWN';
+                predBox.querySelector('.prediction-text').innerHTML = 
+                    `<strong>Expected Movement:</strong><br>${isUp ? 'Market going UP' : 'Market going DOWN'}`;
+                
+                predBox.style.transform = 'scale(1)';
+                predBox.style.opacity = '1';
+            }, 100);
+
+            // Animate details with stagger
+            const details = [
+                { id: 'predDate', value: data.prediction_date },
+                { id: 'predHorizon', value: data.prediction_horizon },
+                { id: 'currentPrice', value: data.current_price.toFixed(2) },
+                { id: 'ma10', value: data.ma10.toFixed(2) },
+                { id: 'rsi', value: data.rsi.toFixed(2) }
+            ];
+
+            details.forEach((detail, index) => {
+                setTimeout(() => {
+                    const elem = document.getElementById(detail.id);
+                    elem.style.opacity = '0';
+                    setTimeout(() => {
+                        elem.textContent = detail.value;
+                        elem.style.opacity = '1';
+                    }, 50);
+                }, index * 100);
+            });
+
+            // Market condition with animation
+            setTimeout(() => {
+                document.getElementById('marketCondition').innerHTML = 
+                    `<span class="${data.market_condition === 'Bullish' ? 'bullish' : 'bearish'}">${data.market_condition}</span>
+                    ${data.volatility_warning ? 'High Volatility' : 'Normal Volatility'}`;
+            }, 300);
+
+            // Animate confidence chart
+            setTimeout(() => {
+                animateConfidenceChart(data.confidence_down, data.confidence_up);
+            }, 400);
+            
+            // Animate model comparison
+            setTimeout(() => {
+                updateModelComparison(data);
+            }, 600);
+
+            // Animate charts with stagger effect
+            if (data.graphs) {
+                animateCharts(data);
+            }
+
+            // Animate metrics table with smooth countup
+            updateMetricsTable(data);
+
+            // Show results with smooth fade-in
+            const resultsSection = document.getElementById('resultsSection');
+            resultsSection.classList.remove('hidden');
+            resultsSection.style.opacity = '0';
+            setTimeout(() => {
+                resultsSection.style.opacity = '1';
+            }, 50);
+            
+            document.getElementById('errorMessage').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorMessage').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+        }
+
+        // Animate confidence chart with smooth bar growth
+        function animateConfidenceChart(downProb, upProb) {
+            const chartHTML = `<div class="confidence-bars">
+                <div class="confidence-bar">
+                    <div class="bar-label">DOWN</div>
+                    <div class="bar-container">
+                        <div class="bar" style="width: 0%; background: #ff4444; animation: growBar 1s ease-out forwards;"></div>
+                    </div>
+                    <div class="bar-value">${downProb.toFixed(1)}%</div>
+                </div>
+                <div class="confidence-bar">
+                    <div class="bar-label">UP</div>
+                    <div class="bar-container">
+                        <div class="bar" style="width: 0%; background: #00ff44; animation: growBar 1s ease-out 0.2s forwards;"></div>
+                    </div>
+                    <div class="bar-value">${upProb.toFixed(1)}%</div>
+                </div>
+            </div>`;
+            
+            const chartDiv = document.getElementById('confidenceChart');
+            chartDiv.innerHTML = chartHTML;
+            
+            // Trigger animation
+            const bars = chartDiv.querySelectorAll('.bar');
+            setTimeout(() => {
+                bars[0].style.width = `${downProb}%`;
+                bars[1].style.width = `${upProb}%`;
+            }, 50);
+        }
+
+        // Update model comparison with animation
+        function updateModelComparison(data) {
+            let modelComparisonHTML = '<div class="model-list">';
+            
+            if (modelInfoLoaded && modelInfo && modelInfo.models && modelInfo.models.length > 0) {
+                const bestModelName = modelInfo.best_model;
+                modelInfo.models.forEach((model, idx) => {
+                    const isBest = model.name === bestModelName;
+                    const accuracy = typeof model.accuracy === 'number' ? model.accuracy : parseFloat(model.accuracy);
+                    modelComparisonHTML += `
+                        <div class="model-item ${isBest ? 'best' : ''}" style="animation: slideIn 0.5s ease-out ${idx * 0.1}s both;">
+                            <div class="model-name">${isBest ? '' : ''}${model.name}</div>
+                            <div class="model-accuracy">${accuracy.toFixed(2)}%</div>
+                        </div>
+                    `;
+                });
+                
+                const baselineAcc = modelInfo.baseline_accuracy || 'N/A';
+                const cvScore = modelInfo.cv_mean || 'N/A';
+                
+                modelComparisonHTML += `</div><p class="model-note">Baseline Accuracy: ${baselineAcc} | CV Score: ${cvScore}</p>`;
+            } else {
+                modelComparisonHTML += `</div><p class="model-note">Loading model information...</p>`;
+            }
+            
+            document.getElementById('modelComparison').innerHTML = modelComparisonHTML;
+        }
+
+        // Animate charts with fade-in
+        function animateCharts(data) {
+            const chartIds = ['timelineChart', 'bollingerChart', 'rsiChart', 'volumeChart'];
+            const chartData = [data.graphs.timeline, data.graphs.bollinger, data.graphs.rsi, data.graphs.volume];
+            
+            chartIds.forEach((id, idx) => {
+                const img = document.getElementById(id);
+                img.style.opacity = '0';
+                setTimeout(() => {
+                    img.src = 'data:image/png;base64,' + chartData[idx];
+                    img.style.opacity = '1';
+                }, 100 + idx * 150);
+            });
+        }
+
+        // Dynamic metrics table update
+        function updateMetricsTable(data) {
+            document.getElementById('predictionValue').textContent = data.prediction;
+            
+            // Animate UP probability
+            animateCountup('upProb', data.confidence_up);
+            animateCountup('downProb', data.confidence_down);
+            
+            document.getElementById('volatility').textContent = 
+                data.volatility_warning ? 'High' : 'Normal';
+        }
+
+        // Smooth countup animation for percentages
+        function animateCountup(elementId, targetValue) {
+            const elem = document.getElementById(elementId);
+            const startValue = 0;
+            const duration = 800;
+            const startTime = Date.now();
+
+            function update() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const currentValue = startValue + (targetValue - startValue) * progress;
+                
+                elem.innerHTML = `<span class="prob-badge ${elementId === 'upProb' ? 'up' : 'down'}">${currentValue.toFixed(2)}%</span>`;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+            update();
+        }
+
+        // Save prediction to localStorage
+        function savePredictionToHistory(data) {
+            const prediction = {
+                timestamp: new Date().toISOString(),
+                date: data.prediction_date,
+                horizon: data.prediction_horizon,
+                price: data.current_price,
+                prediction: data.prediction,
+                confidence: Math.max(data.confidence_up, data.confidence_down).toFixed(1)
+            };
+
+            // Get existing history or create new array
+            let history = JSON.parse(localStorage.getItem('predictionHistory')) || [];
+            
+            // Add new prediction to beginning of array
+            history.unshift(prediction);
+            
+            // Keep only last 50 predictions
+            if (history.length > 50) {
+                history = history.slice(0, 50);
+            }
+            
+            // Save back to localStorage
+            localStorage.setItem('predictionHistory', JSON.stringify(history));
+        }
+
+        // CSS animations for dynamic elements
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes growBar {
+                from { width: 0% !important; }
+                to { width: 100% !important; }
+            }
+            @keyframes slideIn {
+                from { 
+                    opacity: 0; 
+                    transform: translateX(-20px); 
+                }
+                to { 
+                    opacity: 1; 
+                    transform: translateX(0); 
+                }
+            }
+            .bar {
+                transition: width 1s ease-out !important;
+            }
+            .model-item {
+                transition: all 0.3s ease !important;
+            }
+            .model-item:hover {
+                transform: none !important;
+                box-shadow: none !important;
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
